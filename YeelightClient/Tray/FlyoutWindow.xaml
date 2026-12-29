@@ -1,0 +1,247 @@
+<Window x:Class="YeelightClient.Tray.FlyoutWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:YeelightClient.Controls"
+        xmlns:s="clr-namespace:YeelightClient.Settings"
+        xmlns:y="clr-namespace:YeelightClient.Yeelight"
+        Title="Yeelight" Width="360" SizeToContent="Height"
+        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        WindowStartupLocation="Manual" UseLayoutRounding="True"
+        Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+
+    <Window.Resources>
+        <Style x:Key="SliderLabel" TargetType="TextBlock">
+            <Setter Property="Width" Value="76" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.8" />
+        </Style>
+
+        <DataTemplate DataType="{x:Type y:Bulb}">
+            <Border Margin="0,0,0,6" CornerRadius="8" BorderThickness="1"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button Style="{StaticResource QuietButton}" HorizontalContentAlignment="Stretch" Padding="10"
+                                Click="OnBulbClick" AutomationProperties.Name="{Binding Name}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <Grid Width="32" Height="32" Margin="0,0,10,0">
+                                    <Ellipse Fill="{Binding LightRgb, Converter={StaticResource RgbToBrush}}"
+                                             Visibility="{Binding CanAdjust, Converter={StaticResource VisibleIf}}" />
+                                    <TextBlock Text="&#xEA80;" FontFamily="{StaticResource IconFont}" FontSize="16"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Opacity" Value="0.8" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CanAdjust}" Value="True">
+                                                        <Setter Property="Foreground" Value="#B0000000" />
+                                                        <Setter Property="Opacity" Value="1" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </Grid>
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding StatusText}" FontSize="12"
+                                               Opacity="0.8" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Column="2" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="10"
+                                           VerticalAlignment="Center" Margin="6,0,0,0" RenderTransformOrigin="0.5,0.5"
+                                           Opacity="0.8">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsExpanded}" Value="True">
+                                                    <Setter Property="RenderTransform">
+                                                        <Setter.Value>
+                                                            <RotateTransform Angle="180" />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+                        </Button>
+
+                        <ToggleButton Grid.Column="1" Style="{StaticResource Switch}" Margin="8,0,12,0"
+                                      IsChecked="{Binding IsOn}" IsEnabled="{Binding IsOnline}"
+                                      AutomationProperties.Name="{Binding Name}" />
+                    </Grid>
+
+                    <TextBlock Text="{Binding Error}" FontSize="12" TextWrapping="Wrap" Margin="12,0,12,8"
+                               Foreground="{DynamicResource SystemFillColorCriticalBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Error}" Value="{x:Null}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <StackPanel Margin="12,0,12,10" IsEnabled="{Binding CanAdjust}"
+                                Visibility="{Binding IsExpanded, Converter={StaticResource VisibleIf}}">
+                        <DockPanel>
+                            <TextBlock Text="Brightness" Style="{StaticResource SliderLabel}" />
+                            <c:LightSlider Minimum="1" Maximum="100" Value="{Binding Brightness}" LargeChange="10"
+                                           Foreground="{DynamicResource AccentFillColorDefaultBrush}"
+                                           AutomationProperties.Name="Brightness" />
+                        </DockPanel>
+
+                        <Border CornerRadius="6" Margin="0,6" Background="{DynamicResource ControlAltFillColorSecondaryBrush}"
+                                Visibility="{Binding SupportsBoth, Converter={StaticResource VisibleIf}}">
+                            <UniformGrid Columns="2">
+                                <RadioButton Style="{StaticResource Segment}" Content="White"
+                                             IsChecked="{Binding ShowsColor, Converter={StaticResource Not}}" />
+                                <RadioButton Style="{StaticResource Segment}" Content="Color"
+                                             IsChecked="{Binding ShowsColor}" />
+                            </UniformGrid>
+                        </Border>
+
+                        <DockPanel Visibility="{Binding ShowsWhite, Converter={StaticResource VisibleIf}}">
+                            <TextBlock Text="Temperature" Style="{StaticResource SliderLabel}" />
+                            <c:LightSlider Minimum="1700" Maximum="6500" Value="{Binding Temperature}"
+                                           TickFrequency="50" SmallChange="50" LargeChange="500" WheelChange="200"
+                                           AutomationProperties.Name="Temperature">
+                                <c:LightSlider.Background>
+                                    <LinearGradientBrush EndPoint="1,0">
+                                        <GradientStop Offset="0" Color="#FF7E1B" />
+                                        <GradientStop Offset="0.45" Color="#FFD2A1" />
+                                        <GradientStop Offset="0.8" Color="#FFF1E6" />
+                                        <GradientStop Offset="1" Color="#DCE6FF" />
+                                    </LinearGradientBrush>
+                                </c:LightSlider.Background>
+                            </c:LightSlider>
+                        </DockPanel>
+
+                        <StackPanel Visibility="{Binding ShowsColor, Converter={StaticResource VisibleIf}}">
+                            <DockPanel>
+                                <TextBlock Text="Color" Style="{StaticResource SliderLabel}" />
+                                <c:LightSlider Maximum="359" Value="{Binding Hue}" LargeChange="30" WheelChange="10"
+                                               AutomationProperties.Name="Color">
+                                    <c:LightSlider.Background>
+                                        <LinearGradientBrush EndPoint="1,0">
+                                            <GradientStop Offset="0" Color="#FF0000" />
+                                            <GradientStop Offset="0.167" Color="#FFFF00" />
+                                            <GradientStop Offset="0.333" Color="#00FF00" />
+                                            <GradientStop Offset="0.5" Color="#00FFFF" />
+                                            <GradientStop Offset="0.667" Color="#0000FF" />
+                                            <GradientStop Offset="0.833" Color="#FF00FF" />
+                                            <GradientStop Offset="1" Color="#FF0000" />
+                                        </LinearGradientBrush>
+                                    </c:LightSlider.Background>
+                                </c:LightSlider>
+                            </DockPanel>
+                            <DockPanel>
+                                <TextBlock Text="Intensity" Style="{StaticResource SliderLabel}" />
+                                <c:LightSlider Maximum="100" Value="{Binding Saturation}" LargeChange="10"
+                                               Foreground="{Binding PureColorRgb, Converter={StaticResource RgbToBrush}}"
+                                               AutomationProperties.Name="Intensity" />
+                            </DockPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type s:Preset}">
+            <Button Margin="0,0,6,6" Padding="10,5" Click="OnPresetClick" ToolTip="{Binding Name}"
+                    AutomationProperties.Name="{Binding Name}">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="10" Height="10" Margin="0,0,6,0" Fill="{Binding LightRgb, Mode=OneTime, Converter={StaticResource RgbToBrush}}" />
+                    <TextBlock Text="{Binding Name}" MaxWidth="120" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid x:Name="Root" Margin="14,10,14,8">
+        <Grid.RenderTransform>
+            <TranslateTransform x:Name="Slide" />
+        </Grid.RenderTransform>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,8" LastChildFill="False">
+            <TextBlock Text="Lights" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Width="32" Height="32" Click="OnSettingsClick"
+                    ToolTip="Settings" AutomationProperties.Name="Settings">
+                <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="16" />
+            </Button>
+            <StackPanel x:Name="AllSwitch" DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,8,0">
+                <TextBlock Text="All" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding AnyOn}"
+                              AutomationProperties.Name="All lights" />
+            </StackPanel>
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <ItemsControl ItemsSource="{Binding Bulbs}" Focusable="False" />
+        </ScrollViewer>
+
+        <StackPanel x:Name="EmptyText" Grid.Row="1" Margin="8,16,8,20">
+            <TextBlock FontWeight="SemiBold" HorizontalAlignment="Center">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Text" Value="No bulbs found" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsSearching}" Value="True">
+                                <Setter Property="Text" Value="Looking for bulbs…" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,12" Opacity="0.8"
+                       Text="Turn on LAN Control for each bulb in the Yeelight phone app. Bulbs must be on the same network as this PC." />
+            <Button Content="Search again" HorizontalAlignment="Center" Click="OnSearchClick"
+                    IsEnabled="{Binding IsSearching, Converter={StaticResource Not}}" />
+        </StackPanel>
+
+        <StackPanel x:Name="PresetArea" Grid.Row="2" Margin="0,4,0,0">
+            <TextBlock x:Name="PresetTitle" FontSize="12" Margin="0,0,0,6" TextTrimming="CharacterEllipsis"
+                       Opacity="0.8" />
+            <WrapPanel>
+                <ItemsControl ItemsSource="{Binding Presets}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel MaxWidth="332" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <Button x:Name="SavePreset" Style="{StaticResource QuietButton}" Padding="8,6" Margin="0,0,0,6" Click="OnSavePresetClick"
+                        ToolTip="Save the current light as a preset. Rename it in the settings." AutomationProperties.Name="Save current">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="Save current" />
+                    </StackPanel>
+                </Button>
+            </WrapPanel>
+        </StackPanel>
+    </Grid>
+</Window>
