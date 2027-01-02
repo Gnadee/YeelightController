@@ -5,7 +5,7 @@ Controls Yeelight bulbs and light strips from the Windows notification area (tra
 * **Click the tray icon** for a panel with all lights: on/off, brightness, white temperature and color.
 * **Right-click it** for all on, all off, presets, settings and exit.
 * **Presets** store a light you like. Save one in the panel, rename it in the settings.
-* **Keyboard shortcuts** work in every program: all lights on or off, brighter, dimmer, or a preset.
+* **Keyboard shortcuts** work in every program: all lights on or off, brighter, dimmer, or a preset. If no light is online, a shortcut looks for one first.
 * Changes made elsewhere, for example in the phone app, show up right away.
 
 ## Setup

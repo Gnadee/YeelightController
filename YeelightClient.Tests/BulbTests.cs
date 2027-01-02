@@ -1,3 +1,4 @@
+using System.Net;
 using YeelightClient.Settings;
 
 namespace YeelightClient.Tests;
@@ -146,6 +147,76 @@ public class BulbTests
         await manager.ToggleAllAsync();
         Assert.Equal(("on", "on"), (one.Get("power"), two.Get("power")));
     });
+
+    [Fact]
+    public Task Acts_at_once_when_a_light_is_online() => Ui.RunAsync(async () =>
+    {
+        using var folder = new TemporaryFolder();
+        await using var fake = new FakeBulbServer();
+        await using var manager = new BulbManager(new SettingsStore(folder.Settings), searchNetwork: false);
+        manager.AddByAddress(fake.EndPoint);
+        await Wait.UntilAsync(() => manager.AnyOn, "online");
+
+        bool ran = false;
+        _ = manager.RunWhenOnlineAsync(() => ran = true);
+        Assert.True(ran);
+    });
+
+    [Fact]
+    public Task Waits_for_lights_that_were_just_powered_on() => Ui.RunAsync(async () =>
+    {
+        using var folder = new TemporaryFolder();
+        var endPoints = await UnusedEndPointsAsync();
+        await using var manager = new BulbManager(new SettingsStore(folder.Settings), searchNetwork: false);
+        manager.AddByAddress(endPoints.First);
+        manager.AddByAddress(endPoints.Second);
+
+        // Pressed twice, which must not switch the lights twice.
+        var waiting = manager.RunWhenOnlineAsync(() => _ = manager.ToggleAllAsync());
+        await Task.Delay(300);
+        await manager.RunWhenOnlineAsync(() => _ = manager.ToggleAllAsync());
+        Assert.False(waiting.IsCompleted);
+
+        await using var one = new FakeBulbServer(endPoints.First.Port);
+        await using var two = new FakeBulbServer(endPoints.Second.Port);
+        await waiting;
+        await Wait.UntilAsync(() => one.Get("power") == "off" && two.Get("power") == "off", "both switched off");
+        await Task.Delay(300);
+        Assert.Equal((1, 1), (Count(one, "set_power"), Count(two, "set_power")));
+    });
+
+    [Fact]
+    public Task Gives_up_when_no_light_turns_up() => Ui.RunAsync(async () =>
+    {
+        using var folder = new TemporaryFolder();
+        var endPoint = (await UnusedEndPointsAsync()).First;
+        await using var manager = new BulbManager(new SettingsStore(folder.Settings), searchNetwork: false)
+        {
+            FindDuration = TimeSpan.FromMilliseconds(300),
+        };
+        manager.AddByAddress(endPoint);
+
+        bool ran = false;
+        await manager.RunWhenOnlineAsync(() => ran = true);
+        Assert.False(ran);
+
+        // A light that comes online much later must not change out of the blue, but the next press works.
+        await using var fake = new FakeBulbServer(endPoint.Port);
+        manager.RetryOffline();
+        await Wait.UntilAsync(() => manager.AnyOn, "online");
+        Assert.False(ran);
+        await manager.RunWhenOnlineAsync(() => ran = true);
+        Assert.True(ran);
+    });
+
+    /// <summary>The addresses of lights that have no power yet.</summary>
+    private static async Task<(IPEndPoint First, IPEndPoint Second)> UnusedEndPointsAsync()
+    {
+        // Both are open at the same time, so they cannot get the same port.
+        await using var one = new FakeBulbServer();
+        await using var two = new FakeBulbServer();
+        return (one.EndPoint, two.EndPoint);
+    }
 }
 
 /// <summary>In a class of its own so that it runs next to the others; it is slow by nature.</summary>

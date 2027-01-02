@@ -72,7 +72,7 @@ internal sealed class HotkeyService : IDisposable
     {
         if (message == Native.WM_HOTKEY && _actions.TryGetValue((int)wParam, out var action))
         {
-            action();
+            _ = _manager.RunWhenOnlineAsync(action);
             handled = true;
         }
         return 0;

@@ -17,6 +17,7 @@ internal sealed class BulbManager : INotifyPropertyChanged, IAsyncDisposable
     private readonly SynchronizationContext _context;
     private readonly CancellationTokenSource _stop = new();
     private long? _lastSearch;
+    private Action? _waitingAction;
 
     /// <param name="searchNetwork">False to use only bulbs that were added by address.</param>
     public BulbManager(SettingsStore store, bool searchNetwork = true)
@@ -34,6 +35,9 @@ internal sealed class BulbManager : INotifyPropertyChanged, IAsyncDisposable
             }
         }
     }
+
+    /// <summary>How long <see cref="RunWhenOnlineAsync"/> looks for a light. Tests shorten this.</summary>
+    public TimeSpan FindDuration { get; init; } = TimeSpan.FromSeconds(10);
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -146,6 +150,37 @@ internal sealed class BulbManager : INotifyPropertyChanged, IAsyncDisposable
             bulb.RetryNow();
     }
 
+    /// <summary>
+    /// Runs something that changes the lights. If none is online, looks for them first, because one that was
+    /// just powered on can otherwise go unnoticed for up to a minute. Does nothing if none turns up.
+    /// </summary>
+    /// <remarks>Only the latest action waits, so pressing a shortcut again out of impatience does not undo it.</remarks>
+    public async Task RunWhenOnlineAsync(Action action)
+    {
+        if (_waitingAction is not null)
+        {
+            _waitingAction = action;
+            return;
+        }
+
+        if (Bulbs.Any(b => b.IsOnline))
+        {
+            action();
+            return;
+        }
+
+        _waitingAction = action;
+        try
+        {
+            if (await FindAsync())
+                _waitingAction();
+        }
+        finally
+        {
+            _waitingAction = null;
+        }
+    }
+
     public Task SetAllAsync(bool on) =>
         Task.WhenAll(Bulbs.Where(b => b.IsOnline).Select(b => b.SetPowerAsync(on, b.FadeTime)));
 
@@ -172,6 +207,33 @@ internal sealed class BulbManager : INotifyPropertyChanged, IAsyncDisposable
     {
         _stop.Cancel();
         await Task.WhenAll(Bulbs.Select(b => b.DisposeAsync().AsTask()));
+    }
+
+    /// <summary>Looks for lights until one is online. Returns false if none turned up in time.</summary>
+    private async Task<bool> FindAsync()
+    {
+        long started = TimeProvider.System.GetTimestamp();
+        for (int i = 0; !Bulbs.Any(b => b.IsOnline); i++)
+        {
+            if (_stop.IsCancellationRequested || TimeProvider.System.GetElapsedTime(started) > FindDuration)
+                return false;
+
+            // Ask again every second, because a light that is still starting misses the first attempts.
+            if (i % 10 == 0)
+            {
+                RetryOffline();
+                _ = SearchAsync(force: true); // Does nothing while a search is running.
+            }
+            await Task.Delay(100);
+        }
+
+        // Lights that were powered on together come online moments apart, and all of them should change.
+        int waits = 0;
+        do
+            await Task.Delay(100);
+        while (++waits < 5 && !Bulbs.All(b => b.IsOnline));
+
+        return !_stop.IsCancellationRequested;
     }
 
     private Bulb Add(string id, IPEndPoint endPoint, string customName = "")
